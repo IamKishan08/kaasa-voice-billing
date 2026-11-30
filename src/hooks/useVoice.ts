@@ -1,44 +1,24 @@
 /**
- * Voice capture with two engines:
- *  - 'browser': Web Speech API (no key). continuous=false with auto-restart, 5 alternatives.
- *  - 'sarvam' : MediaRecorder clips cut on silence, sent to /api/stt (key stays on the server).
- * Both share one microphone stream + AnalyserNode so the UI can draw a real level meter.
+ * Voice capture with the browser's built-in Web Speech API (Chrome / Edge, no key needed).
+ * continuous=false with auto-restart while the mic is on, 5 alternatives per phrase.
+ * A parallel microphone stream feeds an AnalyserNode so the UI can draw a real level meter.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-export type Engine = 'browser' | 'sarvam';
-export type VoiceErrorKind = 'denied' | 'nomic' | 'unsupported' | 'insecure' | 'network' | 'sarvam';
+export type VoiceErrorKind = 'denied' | 'nomic' | 'unsupported' | 'insecure' | 'network';
 
 export interface VoiceOptions {
-  engine: Engine;
   lang: string;
-  keyterms: string[];
   onFinal: (alternatives: string[]) => void;
   onInterim: (text: string) => void;
-  onError: (kind: VoiceErrorKind, detail?: string) => void;
+  onError: (kind: VoiceErrorKind) => void;
 }
 
 export const browserSpeechSupported = (): boolean =>
   typeof window !== 'undefined' && !!(window.SpeechRecognition || window.webkitSpeechRecognition);
 
-export const recorderSupported = (): boolean =>
-  typeof window !== 'undefined' && typeof window.MediaRecorder !== 'undefined' && !!navigator.mediaDevices?.getUserMedia;
-
-function pickMime(): string {
-  const options = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/mp4'];
-  for (const m of options) {
-    try {
-      if (MediaRecorder.isTypeSupported(m)) return m;
-    } catch {
-      /* ignore */
-    }
-  }
-  return '';
-}
-
 export function useVoice(opts: VoiceOptions) {
   const [listening, setListening] = useState(false);
-  const [uploading, setUploading] = useState(0);
   const optsRef = useRef(opts);
   optsRef.current = opts;
 
@@ -47,13 +27,9 @@ export function useVoice(opts: VoiceOptions) {
   const ctxRef = useRef<AudioContext | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
   const recRef = useRef<SpeechRecognitionLike | null>(null);
-  const mediaRecRef = useRef<MediaRecorder | null>(null);
-  const timerRef = useRef<number | null>(null);
   const netFailsRef = useRef(0);
 
   const releaseMic = useCallback(() => {
-    if (timerRef.current) window.clearInterval(timerRef.current);
-    timerRef.current = null;
     streamRef.current?.getTracks().forEach((t) => t.stop());
     streamRef.current = null;
     analyserRef.current = null;
@@ -61,36 +37,37 @@ export function useVoice(opts: VoiceOptions) {
     ctxRef.current = null;
   }, []);
 
-  const openMic = useCallback(async (): Promise<boolean> => {
-    if (!window.isSecureContext) {
-      optsRef.current.onError('insecure');
-      return false;
-    }
-    if (!navigator.mediaDevices?.getUserMedia) return false;
+  /** Open the mic only for the level meter; recognition works even if this fails. */
+  const openMeter = useCallback(async () => {
+    if (!navigator.mediaDevices?.getUserMedia) return;
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
       });
+      if (!wantRef.current) {
+        stream.getTracks().forEach((t) => t.stop());
+        return;
+      }
       streamRef.current = stream;
       const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       const ctx = new Ctx();
-      const src = ctx.createMediaStreamSource(stream);
       const analyser = ctx.createAnalyser();
       analyser.fftSize = 512;
       analyser.smoothingTimeConstant = 0.6;
-      src.connect(analyser);
+      ctx.createMediaStreamSource(stream).connect(analyser);
       ctxRef.current = ctx;
       analyserRef.current = analyser;
-      return true;
     } catch (e) {
       const name = (e as DOMException).name;
-      optsRef.current.onError(name === 'NotAllowedError' || name === 'SecurityError' ? 'denied' : 'nomic');
-      return false;
+      if (name === 'NotAllowedError' || name === 'SecurityError') {
+        wantRef.current = false;
+        recRef.current?.abort();
+        optsRef.current.onError('denied');
+      }
     }
   }, []);
 
-  /* ---------------- browser engine ---------------- */
-  const startBrowser = useCallback(() => {
+  const startRecognition = useCallback(() => {
     const Ctor = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!Ctor) {
       optsRef.current.onError('unsupported');
@@ -132,7 +109,7 @@ export function useVoice(opts: VoiceOptions) {
     };
     rec.onend = () => {
       recRef.current = null;
-      if (wantRef.current) window.setTimeout(() => wantRef.current && startBrowser(), 120);
+      if (wantRef.current) window.setTimeout(() => wantRef.current && startRecognition(), 120);
       else {
         setListening(false);
         releaseMic();
@@ -146,71 +123,6 @@ export function useVoice(opts: VoiceOptions) {
     }
   }, [releaseMic]);
 
-  /* ---------------- sarvam engine ---------------- */
-  const sendClip = useCallback(async (blob: Blob) => {
-    setUploading((n) => n + 1);
-    try {
-      const { lang, keyterms } = optsRef.current;
-      const res = await fetch(`/api/stt?lang=${encodeURIComponent(lang)}`, {
-        method: 'POST',
-        headers: {
-          'content-type': blob.type || 'audio/webm',
-          'x-keyterms': encodeURIComponent(JSON.stringify(keyterms.slice(0, 50))),
-        },
-        body: blob,
-      });
-      const body = (await res.json().catch(() => ({}))) as { transcript?: string; error?: string };
-      if (!res.ok) optsRef.current.onError('sarvam', body.error ?? `HTTP ${res.status}`);
-      else if (body.transcript) optsRef.current.onFinal([body.transcript]);
-    } catch {
-      optsRef.current.onError('sarvam', 'Could not reach the server');
-    } finally {
-      setUploading((n) => n - 1);
-    }
-  }, []);
-
-  const startClip = useCallback(() => {
-    const stream = streamRef.current;
-    const analyser = analyserRef.current;
-    if (!stream || !analyser || !wantRef.current) return;
-    const mime = pickMime();
-    const rec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
-    const chunks: BlobPart[] = [];
-    const startedAt = performance.now();
-    let heard = false;
-    let lastLoud = startedAt;
-    let discard = false;
-    rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
-    rec.onstop = () => {
-      if (timerRef.current) window.clearInterval(timerRef.current);
-      timerRef.current = null;
-      if (!discard && heard && chunks.length) void sendClip(new Blob(chunks, { type: rec.mimeType || 'audio/webm' }));
-      mediaRecRef.current = null;
-      if (wantRef.current) startClip();
-    };
-    const buf = new Float32Array(analyser.fftSize);
-    timerRef.current = window.setInterval(() => {
-      analyser.getFloatTimeDomainData(buf);
-      let sum = 0;
-      for (const v of buf) sum += v * v;
-      const rms = Math.sqrt(sum / buf.length);
-      const now = performance.now();
-      if (rms > 0.025) {
-        heard = true;
-        lastLoud = now;
-      }
-      const silentFor = now - lastLoud;
-      if ((heard && silentFor > 1100) || now - startedAt > 15000) rec.state === 'recording' && rec.stop();
-      else if (!heard && now - startedAt > 8000) {
-        discard = true;
-        if (rec.state === 'recording') rec.stop();
-      }
-    }, 100);
-    mediaRecRef.current = rec;
-    rec.start(250);
-  }, [sendClip]);
-
-  /* ---------------- public API ---------------- */
   const stop = useCallback(() => {
     wantRef.current = false;
     setListening(false);
@@ -219,62 +131,50 @@ export function useVoice(opts: VoiceOptions) {
     } catch {
       /* ignore */
     }
-    if (mediaRecRef.current?.state === 'recording') mediaRecRef.current.stop();
     if (!recRef.current) releaseMic();
     else window.setTimeout(releaseMic, 400);
   }, [releaseMic]);
 
-  const start = useCallback(async () => {
+  const start = useCallback(() => {
     if (wantRef.current) return;
-    const { engine } = optsRef.current;
-    if (engine === 'browser' && !browserSpeechSupported()) {
+    if (!browserSpeechSupported()) {
       optsRef.current.onError('unsupported');
       return;
     }
-    if (engine === 'sarvam' && !recorderSupported()) {
-      optsRef.current.onError('unsupported');
+    if (!window.isSecureContext) {
+      optsRef.current.onError('insecure');
       return;
     }
     wantRef.current = true;
     netFailsRef.current = 0;
-    const ok = await openMic();
-    if (!wantRef.current) {
-      releaseMic();
-      return;
-    }
-    if (engine === 'sarvam') {
-      if (!ok) {
-        wantRef.current = false;
-        return;
-      }
-      setListening(true);
-      startClip();
-    } else {
-      setListening(true);
-      startBrowser();
-    }
-  }, [openMic, releaseMic, startBrowser, startClip]);
+    setListening(true);
+    startRecognition();
+    void openMeter();
+  }, [openMeter, startRecognition]);
 
-  const toggle = useCallback(() => (wantRef.current ? stop() : void start()), [start, stop]);
+  const toggle = useCallback(() => (wantRef.current ? stop() : start()), [start, stop]);
 
-  // restart with new settings when language / engine change mid-listening
+  // restart with the new language when it changes mid-listening
   useEffect(() => {
     if (!wantRef.current) return;
     stop();
-    const t = window.setTimeout(() => void start(), 450);
+    const t = window.setTimeout(start, 450);
     return () => window.clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [opts.engine, opts.lang]);
+  }, [opts.lang]);
 
-  useEffect(() => () => {
-    wantRef.current = false;
-    try {
-      recRef.current?.abort();
-    } catch {
-      /* ignore */
-    }
-    releaseMic();
-  }, [releaseMic]);
+  useEffect(
+    () => () => {
+      wantRef.current = false;
+      try {
+        recRef.current?.abort();
+      } catch {
+        /* ignore */
+      }
+      releaseMic();
+    },
+    [releaseMic],
+  );
 
-  return { listening, uploading: uploading > 0, start, stop, toggle, analyserRef };
+  return { listening, start, stop, toggle, analyserRef };
 }

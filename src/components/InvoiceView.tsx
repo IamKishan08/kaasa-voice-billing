@@ -1,5 +1,6 @@
 import { formatINR, formatQty, lineAmount } from '../lib/gst';
 import type { Invoice } from '../lib/invoice';
+import { regionalName } from '../lib/names';
 import { unitLabel } from '../lib/units';
 import { amountInWords } from '../lib/words';
 
@@ -50,8 +51,8 @@ export function InvoiceView({ inv }: { inv: Invoice }) {
             <tr key={l.id} className="border-b border-slate-100 align-top">
               <td className="py-1.5 pr-1">
                 <span className="font-semibold">{l.name}</span>
-                <span className="font-tamil block text-[11px] text-slate-500" lang="ta">
-                  {l.nameTa}
+                <span className="font-tamil block text-[11px] text-slate-500" lang={regionalName(l, inv.lang ?? 'ta-IN').lang}>
+                  {regionalName(l, inv.lang ?? 'ta-IN').text}
                 </span>
               </td>
               <td className="hide-thermal py-1.5 pr-1 text-slate-600">{l.hsn}</td>

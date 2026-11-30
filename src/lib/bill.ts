@@ -12,6 +12,7 @@ export interface BillLine {
   itemId: string;
   name: string;
   nameTa: string;
+  nameHi?: string;
   unit: CatalogUnit;
   qty: number;
   /** unit price in paise */
@@ -65,6 +66,7 @@ function lineFrom(p: ParsedItem, item: CatalogItem, id: string): BillLine {
     itemId: item.id,
     name: item.name,
     nameTa: item.nameTa,
+    nameHi: item.nameHi,
     unit: item.unit,
     qty: round3(p.qty),
     price: toPaise(item.price),
@@ -240,7 +242,7 @@ export function confirmLine(state: BillState, id: string): BillState {
 export function replaceLineItem(state: BillState, id: string, item: CatalogItem): BillState {
   const lines = state.lines.map((l) =>
     l.id === id
-      ? { ...l, itemId: item.id, name: item.name, nameTa: item.nameTa, unit: item.unit, price: toPaise(item.price), gstRate: item.gstRate, hsn: item.hsn, status: 'ok' as const, score: 1, alternatives: [] }
+      ? { ...l, itemId: item.id, name: item.name, nameTa: item.nameTa, nameHi: item.nameHi, unit: item.unit, price: toPaise(item.price), gstRate: item.gstRate, hsn: item.hsn, status: 'ok' as const, score: 1, alternatives: [] }
       : l,
   );
   return { ...snapshot(state), lines };

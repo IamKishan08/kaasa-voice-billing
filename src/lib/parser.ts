@@ -168,7 +168,21 @@ export function parseItems(tokens: string[], catalog: CatalogItem[]): ParsedItem
     if (whole.status !== 'ok') {
       const spans = splitSpans(gp.itemTokens, catalog);
       if (spans) {
-        spans.forEach((span, i) => out.push(toParsed(gp, catalog, span, i === 0 ? gp.qty : null)));
+        // adjacent spans naming the same product ("Fortune" + "sarson tel") are one item
+        const merged: string[][] = [];
+        let prevId: string | null = null;
+        for (const span of spans) {
+          const id = matchTokens(span, catalog).item?.id ?? null;
+          if (id && id === prevId) merged[merged.length - 1] = [...merged[merged.length - 1], ...span];
+          else merged.push(span);
+          prevId = id;
+        }
+        if (merged.length === 1) {
+          // every piece confidently names the same product: one line, keeping the full heard phrase
+          out.push({ ...toParsed(gp, catalog, spans[0]), phrase: merged[0].join(' ') });
+          continue;
+        }
+        merged.forEach((span, i) => out.push(toParsed(gp, catalog, span, i === 0 ? gp.qty : null)));
         continue;
       }
     }

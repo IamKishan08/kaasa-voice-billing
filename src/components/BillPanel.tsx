@@ -2,6 +2,8 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { Check, Minus, Plus, ReceiptText, ShoppingBasket, Trash2, Undo2 } from 'lucide-react';
 import type { BillLine, BillState } from '../lib/bill';
 import { formatINR, formatQty, lineAmount, type BillTotals } from '../lib/gst';
+import { regionalName } from '../lib/names';
+import type { UiLang } from '../lib/speak';
 import { unitLabel } from '../lib/units';
 
 interface Props {
@@ -14,12 +16,14 @@ interface Props {
   onUndo: () => void;
   onClear: () => void;
   onFinalize: () => void;
+  lang: UiLang;
 }
 
 const step = (l: BillLine) => (l.unit === 'kg' || l.unit === 'l' ? (l.qty < 1 ? 0.25 : 0.5) : 1);
 
-function Row({ line, onQty, onRemove, onConfirm, onPickAlt }: { line: BillLine } & Pick<Props, 'onQty' | 'onRemove' | 'onConfirm' | 'onPickAlt'>) {
+function Row({ line, lang, onQty, onRemove, onConfirm, onPickAlt }: { line: BillLine } & Pick<Props, 'lang' | 'onQty' | 'onRemove' | 'onConfirm' | 'onPickAlt'>) {
   const pending = line.status === 'confirm';
+  const second = regionalName(line, lang);
   return (
     <motion.li
       layout
@@ -32,8 +36,8 @@ function Row({ line, onQty, onRemove, onConfirm, onPickAlt }: { line: BillLine }
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
           <p className="truncate font-semibold text-ink-900">{line.name}</p>
-          <p className="font-tamil truncate text-sm text-slate-500" lang="ta">
-            {line.nameTa}
+          <p className="font-tamil truncate text-sm text-slate-500" lang={second.lang}>
+            {second.text}
           </p>
           <p className="tabular mt-0.5 text-xs text-slate-500">
             {formatQty(line.qty)} {unitLabel(line.unit, line.qty)} × {formatINR(line.price)}
@@ -114,7 +118,7 @@ export function BillPanel(p: Props) {
         <ul className="scrollbar-thin flex-1 divide-y divide-slate-100 overflow-y-auto md:max-h-[46vh]">
           <AnimatePresence initial={false}>
             {bill.lines.map((l) => (
-              <Row key={l.id} line={l} onQty={p.onQty} onRemove={p.onRemove} onConfirm={p.onConfirm} onPickAlt={p.onPickAlt} />
+              <Row key={l.id} line={l} lang={p.lang} onQty={p.onQty} onRemove={p.onRemove} onConfirm={p.onConfirm} onPickAlt={p.onPickAlt} />
             ))}
           </AnimatePresence>
         </ul>

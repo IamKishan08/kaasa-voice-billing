@@ -1,21 +1,17 @@
 import { BookOpen, CircleHelp, History, Settings, Wifi, WifiOff } from 'lucide-react';
-import type { Engine } from '../hooks/useVoice';
 import { formatINR } from '../lib/gst';
 import type { UiLang } from '../lib/speak';
 
 export const LANGS: { code: UiLang; label: string; short: string }[] = [
   { code: 'ta-IN', label: 'Tamil + English', short: 'தமிழ்' },
-  { code: 'en-IN', label: 'English (India)', short: 'EN' },
-  { code: 'hi-IN', label: 'Hindi', short: 'हिं' },
+  { code: 'en-IN', label: 'English (India)', short: 'English' },
+  { code: 'hi-IN', label: 'Hindi + English', short: 'हिन्दी' },
 ];
 
 interface Props {
   shopName: string;
   lang: UiLang;
   onLang: (l: UiLang) => void;
-  engine: Engine;
-  onEngine: (e: Engine) => void;
-  sarvamEnabled: boolean;
   status: { text: string; tone: 'idle' | 'live' | 'busy' | 'warn' };
   online: boolean;
   todaySales: number;
@@ -51,42 +47,19 @@ export function Header(p: Props) {
         </div>
 
         <div className="order-3 flex w-full items-center gap-2 overflow-x-auto sm:order-none sm:w-auto">
-          <label className="sr-only" htmlFor="lang">
-            Speech language
-          </label>
-          <select
-            id="lang"
-            value={p.lang}
-            onChange={(e) => p.onLang(e.target.value as UiLang)}
-            className="rounded-xl border-0 bg-white/10 px-3 py-2 text-sm font-semibold text-white focus:ring-2 focus:ring-saffron-400 [&>option]:text-ink-900"
-          >
+          <div className="flex shrink-0 rounded-xl bg-white/10 p-1 text-sm font-semibold" role="radiogroup" aria-label="Speech language">
             {LANGS.map((l) => (
-              <option key={l.code} value={l.code}>
-                {l.short} · {l.label}
-              </option>
-            ))}
-          </select>
-
-          <div className="flex rounded-xl bg-white/10 p-1 text-xs font-semibold" role="radiogroup" aria-label="Speech engine">
-            <button
-              role="radio"
-              aria-checked={p.engine === 'browser'}
-              className={`rounded-lg px-2.5 py-1.5 ${p.engine === 'browser' ? 'bg-white text-ink-900' : 'text-slate-300 hover:text-white'}`}
-              onClick={() => p.onEngine('browser')}
-            >
-              Browser
-            </button>
-            <span title={p.sarvamEnabled ? 'Sarvam AI speech-to-text' : 'Sarvam key not set — add SARVAM_API_KEY to .env'}>
               <button
+                key={l.code}
                 role="radio"
-                aria-checked={p.engine === 'sarvam'}
-                disabled={!p.sarvamEnabled}
-                className={`rounded-lg px-2.5 py-1.5 disabled:cursor-not-allowed disabled:opacity-40 ${p.engine === 'sarvam' ? 'bg-white text-ink-900' : 'text-slate-300 hover:text-white'}`}
-                onClick={() => p.onEngine('sarvam')}
+                aria-checked={p.lang === l.code}
+                title={l.label}
+                onClick={() => p.onLang(l.code)}
+                className={`rounded-lg px-3 py-1.5 transition ${p.lang === l.code ? 'bg-saffron-500 text-ink-950' : 'text-slate-300 hover:text-white'}`}
               >
-                Sarvam
+                {l.short}
               </button>
-            </span>
+            ))}
           </div>
 
           <span className={`chip whitespace-nowrap ${TONE[p.status.tone]}`} role="status">

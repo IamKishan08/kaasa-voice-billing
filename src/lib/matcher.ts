@@ -33,7 +33,7 @@ export function buildIndex(catalog: CatalogItem[]): IndexedItem[] {
   const idx = catalog.map((item) => {
     const seen = new Set<string>();
     const keys: IndexedKey[] = [];
-    for (const raw of [item.name, item.nameTa, ...item.aliases]) {
+    for (const raw of [item.name, item.nameTa, item.nameHi ?? '', ...item.aliases]) {
       const k = indexKey(raw);
       if (k && !seen.has(k.text)) {
         seen.add(k.text);

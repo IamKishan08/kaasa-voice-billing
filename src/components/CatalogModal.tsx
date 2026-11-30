@@ -30,6 +30,7 @@ function ItemForm({ item, onSave, onCancel }: { item: CatalogItem; onSave: (i: C
           id: d.id || slugify(d.name),
           name: d.name.trim(),
           nameTa: d.nameTa.trim(),
+          nameHi: (d.nameHi ?? '').trim() || undefined,
           aliases: d.aliasText.split(/[,|;]/).map((a) => a.trim()).filter(Boolean),
           unit: d.unit,
           price: Math.round(Number(d.priceText) * 100) / 100,
@@ -47,9 +48,13 @@ function ItemForm({ item, onSave, onCancel }: { item: CatalogItem; onSave: (i: C
         <span className="mb-1 block text-xs font-semibold text-slate-600">Name (Tamil)</span>
         <input className="input font-tamil" lang="ta" value={d.nameTa} onChange={(e) => setD({ ...d, nameTa: e.target.value })} />
       </label>
-      <label className="block sm:col-span-2">
+      <label className="block">
+        <span className="mb-1 block text-xs font-semibold text-slate-600">Name (Hindi)</span>
+        <input className="input" lang="hi" value={d.nameHi ?? ''} onChange={(e) => setD({ ...d, nameHi: e.target.value })} />
+      </label>
+      <label className="block">
         <span className="mb-1 block text-xs font-semibold text-slate-600">What people say (comma separated — transliterations, brand, Hindi, mis-hearings)</span>
-        <input className="input" value={d.aliasText} onChange={(e) => setD({ ...d, aliasText: e.target.value })} placeholder="sakkarai, cheeni, shugar, சர்க்கரை" />
+        <input className="input" value={d.aliasText} onChange={(e) => setD({ ...d, aliasText: e.target.value })} placeholder="sakkarai, cheeni, shugar" />
       </label>
       <label className="block">
         <span className="mb-1 block text-xs font-semibold text-slate-600">Unit</span>
@@ -97,7 +102,7 @@ export function CatalogModal({ open, onClose, catalog, onChange, onReset, notify
   const filtered = useMemo(() => {
     const s = q.trim().toLowerCase();
     if (!s) return catalog;
-    return catalog.filter((c) => [c.name, c.nameTa, ...c.aliases].some((x) => x.toLowerCase().includes(s)));
+    return catalog.filter((c) => [c.name, c.nameTa, c.nameHi ?? '', ...c.aliases].some((x) => x.toLowerCase().includes(s)));
   }, [catalog, q]);
 
   const save = (item: CatalogItem) => {
@@ -142,7 +147,7 @@ export function CatalogModal({ open, onClose, catalog, onChange, onReset, notify
         <button className="btn-primary" onClick={() => setEditing({ ...EMPTY })}>
           <Plus className="h-4 w-4" /> Add
         </button>
-        <button className="btn-ghost" onClick={() => fileRef.current?.click()} title="Columns: name,nameTa,aliases,unit,price,gstRate,hsn">
+        <button className="btn-ghost" onClick={() => fileRef.current?.click()} title="Columns: name,nameTa,nameHi,aliases,unit,price,gstRate,hsn">
           <Upload className="h-4 w-4" /> CSV
         </button>
         <button className="btn-ghost" onClick={exportCsv} aria-label="Export CSV">
@@ -181,6 +186,7 @@ export function CatalogModal({ open, onClose, catalog, onChange, onReset, notify
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-semibold text-ink-900">
                 {c.name} <span className="font-tamil font-normal text-slate-500" lang="ta">· {c.nameTa}</span>
+                {c.nameHi && <span className="font-normal text-slate-500" lang="hi"> · {c.nameHi}</span>}
               </p>
               <p className="truncate text-xs text-slate-500">{c.aliases.slice(0, 6).join(', ')}</p>
             </div>

@@ -1,20 +1,11 @@
-# Kaasa Voice Billing — `docker compose up --build`, then open http://localhost:3000
-# Works with NO .env file and NO API keys (browser speech recognition is the default engine).
+# Kaasa Voice Billing — `docker compose up --build`, then open http://localhost:3000 in Chrome or Edge.
+# Works with NO .env file and NO API keys.
 services:
   kaasa:
     build: .
     image: kaasa-voice-billing:latest
     ports:
       - "3000:3000"
-    # Optional .env (needs Compose v2.24+ for `required: false`; the `environment:` block below
-    # covers the same variables with empty defaults).
-    env_file:
-      - path: .env
-        required: false
     environment:
       - PORT=3000
-      - SARVAM_API_KEY=${SARVAM_API_KEY:-}
-      - SARVAM_STT_URL=${SARVAM_STT_URL:-https://api.sarvam.ai/speech-to-text}
-      - SARVAM_STT_MODEL=${SARVAM_STT_MODEL:-saaras:v4}
-      - SARVAM_STT_MODE=${SARVAM_STT_MODE:-codemix}
     restart: unless-stopped

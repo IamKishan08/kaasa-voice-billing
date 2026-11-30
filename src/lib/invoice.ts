@@ -1,5 +1,6 @@
 import { billTotals, type BillLine, type BillState } from './bill';
 import type { BillTotals, Discount } from './gst';
+import type { UiLang } from './speak';
 import type { PaymentMode } from './types';
 
 export interface ShopSettings {
@@ -27,6 +28,8 @@ export interface Invoice {
   discount: Discount | null;
   totals: BillTotals;
   payment: PaymentMode;
+  /** speech language when billed — decides the regional name printed */
+  lang?: UiLang;
 }
 
 export function invoiceNumber(seq: number, date = new Date()): string {
@@ -36,7 +39,7 @@ export function invoiceNumber(seq: number, date = new Date()): string {
   return `KVB/${fy}/${String(seq).padStart(5, '0')}`;
 }
 
-export function makeInvoice(bill: BillState, shop: ShopSettings, payment: PaymentMode, seq: number, now = new Date()): Invoice {
+export function makeInvoice(bill: BillState, shop: ShopSettings, payment: PaymentMode, seq: number, now = new Date(), lang: UiLang = 'ta-IN'): Invoice {
   return {
     no: invoiceNumber(seq, now),
     createdAt: now.toISOString(),
@@ -45,6 +48,7 @@ export function makeInvoice(bill: BillState, shop: ShopSettings, payment: Paymen
     discount: bill.discount,
     totals: billTotals(bill, shop.inclusive),
     payment,
+    lang,
   };
 }
 

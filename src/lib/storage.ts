@@ -17,7 +17,7 @@ export function save(key: string, value: unknown): void {
 }
 
 export const KEYS = {
-  catalog: 'kvb.catalog.v1',
+  catalog: 'kvb.catalog.v2',
   settings: 'kvb.settings.v1',
   history: 'kvb.history.v1',
   invoiceSeq: 'kvb.invoiceSeq.v1',

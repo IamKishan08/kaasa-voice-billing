@@ -14,7 +14,7 @@ import { SettingsModal } from './components/SettingsModal';
 import { Toasts, type Toast, type ToastKind } from './components/Toasts';
 import { VoicePanel } from './components/VoicePanel';
 import { SEED_CATALOG } from './data/catalog';
-import { browserSpeechSupported, useVoice, type Engine, type VoiceErrorKind } from './hooks/useVoice';
+import { browserSpeechSupported, useVoice, type VoiceErrorKind } from './hooks/useVoice';
 import {
   applyParse,
   billTotals,
@@ -41,8 +41,7 @@ const VOICE_ERRORS: Record<VoiceErrorKind, string> = {
   nomic: 'No microphone found. Plug one in, or use the samples / text box.',
   unsupported: 'Use Chrome or Edge for voice. Typing and the samples work in every browser.',
   insecure: 'Voice needs https:// or http://localhost. Typing and samples still work.',
-  network: 'Browser speech service unreachable (it needs internet). Switch to Sarvam or type instead.',
-  sarvam: 'Sarvam speech-to-text failed.',
+  network: 'Speech service unreachable — Chrome voice needs internet. Typing and samples still work.',
 };
 
 export default function App() {
@@ -54,8 +53,6 @@ export default function App() {
   const [history, setHistory] = useState<Invoice[]>(() => load<Invoice[]>(KEYS.history, []));
   const [bill, setBill] = useState<BillState>(() => ({ ...emptyBill(), ...load<Partial<BillState>>(KEYS.bill, {}) }));
   const [lang, setLang] = useState<UiLang>(() => load<UiLang>('kvb.lang', 'ta-IN'));
-  const [engine, setEngine] = useState<Engine>('browser');
-  const [sarvamEnabled, setSarvamEnabled] = useState(false);
   const [interim, setInterim] = useState('');
   const [finalText, setFinalText] = useState('');
   const [lastParse, setLastParse] = useState<ParseResult | null>(null);
@@ -78,19 +75,8 @@ export default function App() {
   useEffect(() => save(KEYS.bill, { lines: bill.lines, discount: bill.discount, seq: bill.seq, history: bill.history.slice(-10) }), [bill]);
   useEffect(() => save('kvb.lang', lang), [lang]);
 
-  /* ---------- server config + connectivity ---------- */
+  /* ---------- connectivity ---------- */
   useEffect(() => {
-    fetch('/api/config')
-      .then((r) => (r.ok ? r.json() : { sarvamEnabled: false }))
-      .then((c: { sarvamEnabled?: boolean }) => {
-        const on = !!c.sarvamEnabled;
-        setSarvamEnabled(on);
-        if (on && !browserSpeechSupported()) {
-          setEngine('sarvam');
-          setBanner(null);
-        }
-      })
-      .catch(() => setSarvamEnabled(false));
     const up = () => setOnline(true);
     const down = () => setOnline(false);
     window.addEventListener('online', up);
@@ -128,7 +114,7 @@ export default function App() {
       }
       const seq = load<number>(KEYS.invoiceSeq, 0) + 1;
       save(KEYS.invoiceSeq, seq);
-      const inv = makeInvoice(state, settings, mode, seq);
+      const inv = makeInvoice(state, settings, mode, seq, new Date(), lang);
       setHistory((h) => [inv, ...h].slice(0, 200));
       setInvoice(inv);
       setModal('invoice');
@@ -228,23 +214,14 @@ export default function App() {
   );
 
   /* ---------- voice ---------- */
-  const keyterms = useMemo(() => catalog.map((c) => c.name.replace(/\s*\d+\s*(g|kg|ml|l|L)\b/g, '').trim()).slice(0, 50), [catalog]);
   const onVoiceError = useCallback(
-    (kind: VoiceErrorKind, detail?: string) => {
-      if (kind === 'sarvam') {
-        notify('error', `${VOICE_ERRORS.sarvam} ${detail ?? ''}`.trim());
-        if (detail?.toLowerCase().includes('key not set')) {
-          setSarvamEnabled(false);
-          setEngine('browser');
-        }
-        return;
-      }
+    (kind: VoiceErrorKind) => {
       if (kind === 'unsupported' || kind === 'denied' || kind === 'insecure') setBanner(VOICE_ERRORS[kind]);
       notify('error', VOICE_ERRORS[kind]);
     },
     [notify],
   );
-  const voice = useVoice({ engine, lang, keyterms, onFinal: handleUtterance, onInterim: setInterim, onError: onVoiceError });
+  const voice = useVoice({ lang, onFinal: handleUtterance, onInterim: setInterim, onError: onVoiceError });
 
   /* ---------- printing ---------- */
   const printInvoice = useCallback((mode: 'thermal' | 'a4') => {
@@ -282,15 +259,10 @@ export default function App() {
   const totals = useMemo(() => billTotals(bill, settings.inclusive), [bill, settings.inclusive]);
   const today = history.filter((h) => isToday(h.createdAt));
   const todaySales = today.reduce((a, h) => a + h.totals.grandTotal, 0);
-  const phase: Phase = flash ?? (voice.uploading ? 'processing' : voice.listening ? 'listening' : 'idle');
+  const phase: Phase = flash ?? (voice.listening ? 'listening' : 'idle');
   const langLabel = LANGS.find((l) => l.code === lang)?.label ?? lang;
-  const engineNote =
-    engine === 'sarvam'
-      ? `Sarvam AI speech-to-text · ${langLabel}`
-      : `Browser speech · ${langLabel}${sarvamEnabled ? '' : ' · Sarvam key not set — using browser speech'}`;
-  const status: { text: string; tone: 'idle' | 'live' | 'busy' | 'warn' } = voice.uploading
-    ? { text: 'Transcribing…', tone: 'busy' }
-    : voice.listening
+  const engineNote = `Chrome / Edge speech · ${langLabel} · understood on your device`;
+  const status: { text: string; tone: 'idle' | 'live' | 'busy' | 'warn' } = voice.listening
       ? { text: 'Listening', tone: 'live' }
       : banner
         ? { text: 'Voice unavailable', tone: 'warn' }
@@ -307,17 +279,6 @@ export default function App() {
         shopName={settings.shopName}
         lang={lang}
         onLang={setLang}
-        engine={engine}
-        onEngine={(e) => {
-          if (e === 'sarvam' && !sarvamEnabled) {
-            notify('info', 'Sarvam key not set — using browser speech.');
-            return;
-          }
-          setEngine(e);
-          if (e === 'sarvam') setBanner(null);
-          else if (!browserSpeechSupported()) setBanner(VOICE_ERRORS.unsupported);
-        }}
-        sarvamEnabled={sarvamEnabled}
         status={status}
         online={online}
         todaySales={todaySales}
@@ -336,6 +297,9 @@ export default function App() {
             </h1>
             <p className="text-sm text-slate-500">Tamil · English · Hindi — or all three in one sentence. GST invoice in seconds.</p>
           </div>
+          <button className="btn-ghost bg-white ring-1 ring-slate-200" onClick={() => setModal('help')}>
+            How to use · what to say
+          </button>
         </div>
 
         <AnimatePresence>
@@ -393,6 +357,7 @@ export default function App() {
               onUndo={() => handleUtterance(['undo'])}
               onClear={() => handleUtterance(['clear bill'])}
               onFinalize={() => startFinalize()}
+              lang={lang}
             />
           </div>
         </div>

@@ -7,6 +7,8 @@ export interface CatalogItem {
   name: string;
   /** Tamil-script name */
   nameTa: string;
+  /** Hindi (Devanagari) name */
+  nameHi?: string;
   /** transliterations, brand names, Hindi/Tamil names, common mis-hearings */
   aliases: string[];
   unit: CatalogUnit;

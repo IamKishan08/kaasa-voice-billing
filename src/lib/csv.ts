@@ -1,6 +1,6 @@
 /**
  * Catalog CSV import. Header (case-insensitive, any order):
- *   name, nameTa, aliases, unit, price, gstRate, hsn
+ *   name, nameTa, nameHi, aliases, unit, price, gstRate, hsn
  * aliases are separated by "|" or ";". unit is kg / l / pc / pack.
  */
 import type { CatalogItem, GstRate } from './types';
@@ -40,7 +40,7 @@ export function parseCatalogCsv(text: string): { items: CatalogItem[]; errors: s
   if (!lines.length) return { items: [], errors: ['File is empty'] };
   const header = parseCsvLine(lines[0]).map((h) => h.toLowerCase().replace(/[^a-z]/g, ''));
   const col = (n: string) => header.indexOf(n.toLowerCase());
-  const ix = { name: col('name'), nameTa: col('nameta'), aliases: col('aliases'), unit: col('unit'), price: col('price'), gst: col('gstrate'), hsn: col('hsn') };
+  const ix = { name: col('name'), nameTa: col('nameta'), nameHi: col('namehi'), aliases: col('aliases'), unit: col('unit'), price: col('price'), gst: col('gstrate'), hsn: col('hsn') };
   if (ix.name < 0 || ix.price < 0) return { items: [], errors: ['Header must include at least "name" and "price"'] };
   const items: CatalogItem[] = [];
   const seen = new Set<string>();
@@ -61,6 +61,7 @@ export function parseCatalogCsv(text: string): { items: CatalogItem[]; errors: s
       id,
       name,
       nameTa: ix.nameTa >= 0 ? c[ix.nameTa] ?? '' : '',
+      ...(ix.nameHi >= 0 && c[ix.nameHi] ? { nameHi: c[ix.nameHi] } : {}),
       aliases: ix.aliases >= 0 ? (c[ix.aliases] ?? '').split(/[|;]/).map((a) => a.trim()).filter(Boolean) : [],
       unit,
       price: Math.round(price * 100) / 100,
@@ -73,6 +74,6 @@ export function parseCatalogCsv(text: string): { items: CatalogItem[]; errors: s
 
 export function catalogToCsv(items: CatalogItem[]): string {
   const esc = (s: string) => (/[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
-  const rows = items.map((i) => [i.name, i.nameTa, i.aliases.join('|'), i.unit, String(i.price), String(i.gstRate), i.hsn].map(esc).join(','));
-  return ['name,nameTa,aliases,unit,price,gstRate,hsn', ...rows].join('\n');
+  const rows = items.map((i) => [i.name, i.nameTa, i.nameHi ?? '', i.aliases.join('|'), i.unit, String(i.price), String(i.gstRate), i.hsn].map(esc).join(','));
+  return ['name,nameTa,nameHi,aliases,unit,price,gstRate,hsn', ...rows].join('\n');
 }

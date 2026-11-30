@@ -41,6 +41,12 @@ const SCRIPT_WORDS: Record<string, string> = {
   'छूट': 'discount', 'डिस्काउंट': 'discount', 'प्रतिशत': 'percent', 'परसेंट': 'percent', 'रुपये': 'rupees',
   'रुपए': 'rupees', 'रुपया': 'rupees', 'टोटल': 'total', 'प्रिंट': 'print', 'पिछला': 'pichhla',
   'सब': 'sab', 'यूपीआई': 'upi', 'चाहिए': 'chahiye', 'दीजिए': 'dijiye', 'दे': 'de',
+  'ग्यारह': 'gyarah', 'बारह': 'barah', 'पंद्रह': 'pandrah', 'पीस': 'piece', 'नग': 'piece', 'बोतल': 'bottle',
+  'मिलीलीटर': 'ml', 'एमएल': 'ml', 'केजी': 'kg', 'देना': 'dena', 'दीजिये': 'dijiye', 'भैया': 'bhaiya',
+  'कैंसल': 'cancel', 'कैंसिल': 'cancel', 'डिलीट': 'delete', 'रिमूव': 'remove', 'अनडू': 'undo', 'नया': 'naya',
+  'पेटीएम': 'paytm', 'फोनपे': 'phonepe', 'गूगल': 'google', 'पे': 'pe', 'जीपे': 'gpay', 'ठीक': 'theek',
+  'है': 'hai', 'जी': 'ji', 'बदलो': 'badlo', 'कम': 'kammi', 'बस': 'bas', 'इतना': 'itna', 'हो': 'ho', 'गया': 'gaya',
+  'ऑनलाइन': 'online', 'पैसे': 'cash',
 };
 
 /** Convert Tamil and Devanagari digits to ASCII. */
