@@ -58,7 +58,7 @@ export function toAsciiDigits(text: string): string {
 export function normalize(input: string): string {
   let s = toAsciiDigits(input.normalize('NFC')).toLowerCase();
   s = s.replace(/़/g, '').replace(/ँ/g, 'ं'); // nukta; chandrabindu → anusvara
-  s = s.replace(/₹\s*(\d)/g, '$1 rupees ').replace(/₹/g, ' rupees ');
+  s = s.replace(/₹\s*(\d+(?:\.\d+)?)/g, '$1 rupees ').replace(/₹/g, ' rupees ');
   s = s.replace(/(\d)\s*%/g, '$1 percent ').replace(/%/g, ' percent ');
   s = s.replace(/(\d),(\d{3})/g, '$1$2'); // 1,000 → 1000
   s = s.replace(/[,;|\n।]/g, ' , ');
