@@ -1,0 +1,90 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    @apply bg-slate-100 text-ink-900 antialiased;
+    font-feature-settings: 'cv11', 'ss01';
+  }
+  :lang(ta),
+  .font-tamil {
+    font-family: 'Noto Sans Tamil', Inter, sans-serif;
+  }
+  *:focus-visible {
+    @apply outline-none ring-2 ring-saffron-500 ring-offset-2;
+  }
+}
+
+@layer components {
+  .card {
+    @apply rounded-2xl bg-white shadow-soft ring-1 ring-slate-900/5;
+  }
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-primary {
+    @apply btn bg-ink-900 text-white hover:bg-ink-800;
+  }
+  .btn-saffron {
+    @apply btn bg-saffron-500 text-ink-950 hover:bg-saffron-400;
+  }
+  .btn-ghost {
+    @apply btn bg-slate-100 text-ink-900 hover:bg-slate-200;
+  }
+  .chip {
+    @apply inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold;
+  }
+  .input {
+    @apply w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-ink-900 placeholder:text-slate-400 focus:border-saffron-500 focus:outline-none focus:ring-2 focus:ring-saffron-500/30;
+  }
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.scrollbar-thin::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.scrollbar-thin::-webkit-scrollbar-thumb {
+  background: rgb(148 163 184 / 0.5);
+  border-radius: 999px;
+}
+
+/* ---------- Print: only the invoice ---------- */
+@media print {
+  body {
+    background: #fff !important;
+  }
+  body * {
+    visibility: hidden !important;
+  }
+  #invoice-print,
+  #invoice-print * {
+    visibility: visible !important;
+  }
+  #invoice-print {
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 100%;
+    box-shadow: none !important;
+    border: 0 !important;
+    padding: 0 !important;
+    color: #000 !important;
+  }
+  body[data-print='thermal'] #invoice-print {
+    width: 72mm;
+    font-size: 10.5px;
+  }
+  body[data-print='thermal'] #invoice-print .hide-thermal {
+    display: none !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+}
