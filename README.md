@@ -5,7 +5,7 @@
 > Theme: **Livelihoods and small business** · Built during the **Scaler × Wispr Flow “Build for Bharat”** hackathon · Team **Vektor Labs**
 
 - 🌐 **Live app:** https://kaasa-voice-billing.vercel.app/ (open in Chrome or Edge)
-- 🎥 **Demo video:** _YouTube link — to be added_
+- 🎥 **Demo video (3 min):** https://youtu.be/jaD-c5LdWBA
 - 🧭 **Full product vision:** [kaasa.vektorlabs.in](https://kaasa.vektorlabs.in)
 
 | Live bill | GST invoice | Phone |
