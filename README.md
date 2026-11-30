@@ -40,7 +40,7 @@ One flow, end to end, **completely by voice**:
 6. **Finish:** say *“bill pannu”* or *“बिल बना दो”*, then *“cash”*, *“UPI”* or *“card”*. The invoice opens and the total is read out loud. Choose **Print 80 mm** or **Print A4**.
 7. **Set up your shop (once):** the **gear** icon holds the shop name, address, GSTIN and whether prices include GST. The **book** icon holds the catalog: add items with Tamil and Hindi names, or import a CSV.
 
-No mic? Tap a **“Try a sample”** chip, or type what you’d say and press Enter. Both run through the same parser as voice. The **?** icon or the **How to use** button opens these steps inside the app. The same steps are in [docs/HOW_TO_USE.md](docs/HOW_TO_USE.md).
+No mic? Tap a **“Try a sample”** chip, or type what you’d say and press Enter. Both run through the same parser as voice. The **?** icon or the **How to use** button opens these steps inside the app. The same steps are in [docs/HOW_TO_USE.md](docs/HOW_TO_USE.md). The 3-minute demo script and filming guide: [docs/DEMO_VIDEO_SCRIPT.md](docs/DEMO_VIDEO_SCRIPT.md).
 
 ## Quick start
 

@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { Check, Minus, Plus, ReceiptText, ShoppingBasket, Trash2, Undo2 } from 'lucide-react';
+import { useEffect, useRef } from 'react';
 import type { BillLine, BillState } from '../lib/bill';
 import { formatINR, formatQty, lineAmount, type BillTotals } from '../lib/gst';
 import { regionalName } from '../lib/names';
@@ -80,6 +81,14 @@ function Row({ line, lang, onQty, onRemove, onConfirm, onPickAlt }: { line: Bill
 export function BillPanel(p: Props) {
   const { totals, bill } = p;
   const count = bill.lines.length;
+  const listRef = useRef<HTMLUListElement>(null);
+  const prevCount = useRef(count);
+  // keep the newest line in view when items are added by voice
+  useEffect(() => {
+    const el = listRef.current;
+    if (el && count > prevCount.current) el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+    prevCount.current = count;
+  }, [count]);
   const row = (label: string, value: string, cls = '') => (
     <div className={`flex justify-between text-sm ${cls}`}>
       <span className="text-slate-500">{label}</span>
@@ -115,7 +124,7 @@ export function BillPanel(p: Props) {
           </p>
         </div>
       ) : (
-        <ul className="scrollbar-thin flex-1 divide-y divide-slate-100 overflow-y-auto md:max-h-[46vh]">
+        <ul ref={listRef} className="scrollbar-thin flex-1 divide-y divide-slate-100 overflow-y-auto md:max-h-[calc(100vh-440px)] md:min-h-[240px]">
           <AnimatePresence initial={false}>
             {bill.lines.map((l) => (
               <Row key={l.id} line={l} lang={p.lang} onQty={p.onQty} onRemove={p.onRemove} onConfirm={p.onConfirm} onPickAlt={p.onPickAlt} />
@@ -143,7 +152,7 @@ export function BillPanel(p: Props) {
           </motion.span>
         </div>
         <button className="btn-saffron mt-3 w-full py-3.5 text-base" onClick={p.onFinalize} disabled={!count}>
-          Finalize bill <span className="text-xs font-medium opacity-70">(say “bill pannu”)</span>
+          Finalize bill <span className="text-xs font-medium opacity-70">(say “{p.lang === 'hi-IN' ? 'bill bana do' : p.lang === 'en-IN' ? 'total' : 'bill pannu'}”)</span>
         </button>
       </footer>
     </section>
