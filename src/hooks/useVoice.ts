@@ -17,6 +17,14 @@ export interface VoiceOptions {
 export const browserSpeechSupported = (): boolean =>
   typeof window !== 'undefined' && !!(window.SpeechRecognition || window.webkitSpeechRecognition);
 
+/**
+ * Phones (Android Chrome especially) let only one consumer hold the microphone. Opening a second
+ * stream for the level meter steals it from speech recognition ("audio-capture"), so on phones we
+ * skip the meter and let recognition own the mic.
+ */
+export const isMobileDevice = (): boolean =>
+  typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+
 export function useVoice(opts: VoiceOptions) {
   const [listening, setListening] = useState(false);
   const optsRef = useRef(opts);
@@ -28,6 +36,8 @@ export function useVoice(opts: VoiceOptions) {
   const analyserRef = useRef<AnalyserNode | null>(null);
   const recRef = useRef<SpeechRecognitionLike | null>(null);
   const netFailsRef = useRef(0);
+  const meterOffRef = useRef(isMobileDevice());
+  const lastFinalRef = useRef<{ text: string; at: number }>({ text: '', at: 0 });
 
   const releaseMic = useCallback(() => {
     streamRef.current?.getTracks().forEach((t) => t.stop());
@@ -86,6 +96,11 @@ export function useVoice(opts: VoiceOptions) {
           const alts: string[] = [];
           for (let j = 0; j < r.length; j++) if (r[j]?.transcript) alts.push(r[j].transcript);
           netFailsRef.current = 0;
+          // Android Chrome can deliver the same final phrase twice; never bill it twice
+          const key = (alts[0] ?? '').trim().toLowerCase();
+          const now = Date.now();
+          if (key && key === lastFinalRef.current.text && now - lastFinalRef.current.at < 2500) continue;
+          lastFinalRef.current = { text: key, at: now };
           if (alts.length) optsRef.current.onFinal(alts);
         } else interim += r[0]?.transcript ?? '';
       }
@@ -102,8 +117,14 @@ export function useVoice(opts: VoiceOptions) {
           optsRef.current.onError('network');
         }
       } else if (e.error === 'audio-capture') {
-        wantRef.current = false;
-        optsRef.current.onError('nomic');
+        if (streamRef.current) {
+          // our level meter is holding the mic: give it back to recognition and keep listening
+          meterOffRef.current = true;
+          releaseMic();
+        } else {
+          wantRef.current = false;
+          optsRef.current.onError('nomic');
+        }
       }
       // 'no-speech' and 'aborted' are normal: the loop restarts on 'end'
     };
@@ -149,7 +170,7 @@ export function useVoice(opts: VoiceOptions) {
     netFailsRef.current = 0;
     setListening(true);
     startRecognition();
-    void openMeter();
+    if (!meterOffRef.current) void openMeter();
   }, [openMeter, startRecognition]);
 
   const toggle = useCallback(() => (wantRef.current ? stop() : start()), [start, stop]);
